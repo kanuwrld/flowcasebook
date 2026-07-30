@@ -12,16 +12,16 @@ Workflow exports can contain data that should not appear in a public portfolio:
 
 Manually documenting and sanitizing every workflow is slow and error-prone.
 
-## v0.1 user
+## User
 
 Freelancers, consultants, and internal automation teams using n8n who need a
 reviewable technical case study without exposing client data.
 
-## v0.1 public interface
+## Public interface
 
 ```text
-flowcasebook build <workflow.json> --out <directory>
-flowcasebook check <workflow.json> [--format text|json]
+flowcasebook build <workflow.json> --out <directory> [--policy <policy.json>]
+flowcasebook check <workflow.json> [--format text|json] [--policy <policy.json>]
 ```
 
 `build` produces:
@@ -33,6 +33,10 @@ flowcasebook check <workflow.json> [--format text|json]
 
 `check` reports sensitive findings without printing raw sensitive values. Exit
 code `1` means findings exist. Exit code `2` means input is invalid.
+
+Version 0.2 adds local policies with exact JSON paths, case-insensitive key
+globs, and literal value patterns. Policies cannot run code, load remote files,
+or interpolate environment variables.
 
 ## Evidence boundary
 

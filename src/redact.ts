@@ -5,6 +5,7 @@ import type {
   JsonValue,
   PrivacyFinding,
   PrivacyReport,
+  RedactionPolicy,
   SanitizeResult,
 } from "./types.js";
 
@@ -92,7 +93,74 @@ class ReplacementRegistry {
 interface RedactionContext {
   credential: boolean;
   findings: PrivacyFinding[];
+  policy?: CompiledPolicy;
   registry: ReplacementRegistry;
+}
+
+interface CompiledPolicy {
+  keyMatchers: Array<{ category: FindingCategory; expression: RegExp }>;
+  literals: Array<{ category: FindingCategory; pattern: string }>;
+  paths: Map<string, FindingCategory>;
+}
+
+function globExpression(pattern: string): RegExp {
+  const expression = pattern
+    .replace(/[|\\{}()[\]^$+?.]/g, "\\$&")
+    .replaceAll("*", ".*")
+    .replaceAll("\\?", ".");
+  return new RegExp(`^${expression}$`, "iu");
+}
+
+function compilePolicy(policy: RedactionPolicy | undefined): CompiledPolicy | undefined {
+  if (!policy) {
+    return undefined;
+  }
+
+  const paths = new Map<string, FindingCategory>();
+  const keyMatchers: CompiledPolicy["keyMatchers"] = [];
+  const literals: CompiledPolicy["literals"] = [];
+  for (const rule of policy.rules) {
+    for (const path of rule.paths) {
+      if (!paths.has(path)) {
+        paths.set(path, rule.category);
+      }
+    }
+    for (const pattern of rule.keyPatterns) {
+      keyMatchers.push({ category: rule.category, expression: globExpression(pattern) });
+    }
+    for (const pattern of rule.valuePatterns) {
+      literals.push({ category: rule.category, pattern });
+    }
+  }
+
+  const seen = new Set<string>();
+  return {
+    paths,
+    keyMatchers,
+    literals: literals
+      .sort((left, right) => right.pattern.length - left.pattern.length)
+      .filter(({ pattern }) => {
+        if (seen.has(pattern)) {
+          return false;
+        }
+        seen.add(pattern);
+        return true;
+      }),
+  };
+}
+
+function categoryForPath(
+  path: string,
+  policy: CompiledPolicy | undefined,
+): FindingCategory | undefined {
+  return policy?.paths.get(path);
+}
+
+function categoryForPolicyKey(
+  key: string,
+  policy: CompiledPolicy | undefined,
+): FindingCategory | undefined {
+  return policy?.keyMatchers.find(({ expression }) => expression.test(key))?.category;
 }
 
 function recordFinding(
@@ -124,6 +192,40 @@ function replaceMatches(
   });
 }
 
+function replacePolicyLiterals(value: string, path: string, context: RedactionContext): string {
+  const literals = context.policy?.literals ?? [];
+  if (literals.length === 0) {
+    return value;
+  }
+
+  let cursor = 0;
+  let output = "";
+  while (cursor < value.length) {
+    let matchIndex = -1;
+    let selected: (typeof literals)[number] | undefined;
+    for (const literal of literals) {
+      const index = value.indexOf(literal.pattern, cursor);
+      if (index !== -1 && (matchIndex === -1 || index < matchIndex)) {
+        matchIndex = index;
+        selected = literal;
+      }
+    }
+
+    if (!selected) {
+      output += value.slice(cursor);
+      break;
+    }
+
+    output += value.slice(cursor, matchIndex);
+    const replacement = context.registry.get(selected.category, selected.pattern);
+    recordFinding(context, selected.category, path, replacement);
+    output += replacement;
+    cursor = matchIndex + selected.pattern.length;
+  }
+
+  return output;
+}
+
 function redactString(value: string, path: string, key: string, context: RedactionContext): string {
   const keyCategory = categoryForKey(key, context.credential);
   if (keyCategory) {
@@ -132,7 +234,7 @@ function redactString(value: string, path: string, key: string, context: Redacti
     return replacement;
   }
 
-  let redacted = value;
+  let redacted = replacePolicyLiterals(value, path, context);
   redacted = replaceMatches(redacted, CREDENTIAL_URL_PATTERN, "secret", path, context);
   redacted = replaceMatches(redacted, BEARER_PATTERN, "secret", path, context);
   for (const pattern of PROVIDER_SECRET_PATTERNS) {
@@ -143,27 +245,50 @@ function redactString(value: string, path: string, key: string, context: Redacti
   return redacted;
 }
 
-function visit(value: JsonValue, path: string, key: string, context: RedactionContext): JsonValue {
+function visit(
+  value: JsonValue,
+  path: string,
+  key: string,
+  context: RedactionContext,
+  inheritedCategory?: FindingCategory,
+): JsonValue {
+  const pathCategory = inheritedCategory ?? categoryForPath(path, context.policy);
+
   if (Array.isArray(value)) {
-    return value.map((item, index) => visit(item, `${path}[${index}]`, key, context));
+    return value.map((item, index) => visit(item, `${path}[${index}]`, key, context, pathCategory));
   }
 
   if (typeof value === "object" && value !== null) {
     const output: JsonObject = {};
     for (const [childKey, childValue] of Object.entries(value)) {
-      output[childKey] = visit(childValue, `${path}.${childKey}`, childKey, {
-        ...context,
-        credential: context.credential || normalizeKey(childKey) === "credentials",
-      });
+      output[childKey] = visit(
+        childValue,
+        `${path}.${childKey}`,
+        childKey,
+        {
+          ...context,
+          credential: context.credential || normalizeKey(childKey) === "credentials",
+        },
+        pathCategory,
+      );
     }
     return output;
   }
 
   if (typeof value === "string") {
+    const policyCategory = pathCategory ?? categoryForPolicyKey(key, context.policy);
+    if (policyCategory) {
+      const replacement = context.registry.get(policyCategory, value);
+      recordFinding(context, policyCategory, path, replacement);
+      return replacement;
+    }
     return redactString(value, path, key, context);
   }
 
-  const category = categoryForKey(key, context.credential);
+  const category =
+    pathCategory ??
+    categoryForPolicyKey(key, context.policy) ??
+    categoryForKey(key, context.credential);
   if (category && value !== null) {
     const replacement = context.registry.get(category, String(value));
     recordFinding(context, category, path, replacement);
@@ -173,11 +298,16 @@ function visit(value: JsonValue, path: string, key: string, context: RedactionCo
   return value;
 }
 
-export function sanitizeJson(value: JsonValue, source = "workflow.json"): SanitizeResult {
+export function sanitizeJson(
+  value: JsonValue,
+  source = "workflow.json",
+  policy?: RedactionPolicy,
+): SanitizeResult {
   const findings: PrivacyFinding[] = [];
   const context: RedactionContext = {
     credential: false,
     findings,
+    policy: compilePolicy(policy),
     registry: new ReplacementRegistry(),
   };
   const sanitized = visit(value, "$", "", context);

@@ -6,9 +6,12 @@ import { pathToFileURL } from "node:url";
 import { buildCasebook } from "./build.js";
 import { InputError } from "./errors.js";
 import { parseN8nWorkflow } from "./n8n.js";
+import { parseRedactionPolicy } from "./policy.js";
 import { sanitizeJson } from "./redact.js";
+import type { RedactionPolicy } from "./types.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
+const VALUE_OPTIONS = new Set(["--format", "--out", "--policy", "--title"]);
 
 export interface CliIo {
   cwd: string;
@@ -26,8 +29,8 @@ function help(): string {
   return `Flowcasebook ${VERSION}
 
 Usage:
-  flowcasebook build <workflow.json> --out <directory> [--title <title>]
-  flowcasebook check <workflow.json> [--format text|json]
+  flowcasebook build <workflow.json> --out <directory> [--title <title>] [--policy <policy.json>]
+  flowcasebook check <workflow.json> [--format text|json] [--policy <policy.json>]
 
 Commands:
   build  Create sanitized JSON, Mermaid, Markdown, and privacy report
@@ -44,11 +47,28 @@ function option(args: string[], name: string): string | undefined {
   if (index === -1) {
     return undefined;
   }
-  return args[index + 1];
+  const value = args[index + 1];
+  if (!value || value.startsWith("--")) {
+    throw new InputError(`${name} requires a value.`);
+  }
+  return value;
 }
 
 function inputArgument(args: string[]): string | undefined {
-  return args.find((argument, index) => index > 0 && !argument.startsWith("--"));
+  for (let index = 1; index < args.length; index += 1) {
+    const argument = args[index];
+    if (!argument) {
+      continue;
+    }
+    if (VALUE_OPTIONS.has(argument)) {
+      index += 1;
+      continue;
+    }
+    if (!argument.startsWith("--")) {
+      return argument;
+    }
+  }
+  return undefined;
 }
 
 function safeError(error: unknown): string {
@@ -56,6 +76,21 @@ function safeError(error: unknown): string {
     return error.message;
   }
   return "Unknown error.";
+}
+
+async function loadPolicy(args: string[], io: CliIo): Promise<RedactionPolicy | undefined> {
+  const policyPath = option(args, "--policy");
+  if (!policyPath) {
+    return undefined;
+  }
+  try {
+    return parseRedactionPolicy(await readFile(resolve(io.cwd, policyPath), "utf8"));
+  } catch (error) {
+    if (error instanceof InputError) {
+      throw error;
+    }
+    throw new InputError("Could not read policy file.");
+  }
 }
 
 async function checkCommand(args: string[], io: CliIo): Promise<number> {
@@ -71,7 +106,8 @@ async function checkCommand(args: string[], io: CliIo): Promise<number> {
   const inputPath = resolve(io.cwd, input);
   const rawText = await readFile(inputPath, "utf8");
   const workflow = parseN8nWorkflow(rawText, basename(inputPath));
-  const { report } = sanitizeJson(workflow.raw, basename(inputPath));
+  const policy = await loadPolicy(args, io);
+  const { report } = sanitizeJson(workflow.raw, basename(inputPath), policy);
 
   if (format === "json") {
     io.stdout(JSON.stringify(report, null, 2));
@@ -97,6 +133,7 @@ async function buildCommand(args: string[], io: CliIo): Promise<number> {
   const result = await buildCasebook({
     inputPath: resolve(io.cwd, input),
     outputDirectory: resolve(io.cwd, output),
+    policy: await loadPolicy(args, io),
     title: option(args, "--title"),
   });
 

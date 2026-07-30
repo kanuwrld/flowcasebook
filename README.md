@@ -53,6 +53,9 @@ npm run build
 
 node dist/cli.js check examples/lead-qualification.workflow.json
 node dist/cli.js build examples/lead-qualification.workflow.json --out case-study
+
+node dist/cli.js check examples/lead-qualification.workflow.json \
+  --policy examples/redaction-policy.example.json
 ```
 
 `check` returns exit code `1` when it finds values that need redaction. This is
@@ -74,7 +77,21 @@ case-study/
 The privacy report includes finding type, severity, JSON path, and replacement.
 It never stores the original sensitive value.
 
-## What v0.1 detects
+## Custom policies
+
+Add client-specific redaction with a versioned local JSON policy:
+
+- exact JSON paths from a privacy report;
+- case-insensitive key globs;
+- case-sensitive literal value patterns.
+
+Policy files cannot execute code, import remote files, or interpolate environment
+variables. Real policies may contain private client terms, so keep them outside
+public repositories or name them `*.policy.local.json`. See the
+[policy guide](docs/REDACTION_POLICY.md) and
+[fictional example](examples/redaction-policy.example.json).
+
+## Built-in detection
 
 - email addresses and phone numbers;
 - credential-bearing URLs;
@@ -90,8 +107,8 @@ artifacts before publishing.
 ## Commands
 
 ```text
-flowcasebook build <workflow.json> --out <directory> [--title <title>]
-flowcasebook check <workflow.json> [--format text|json]
+flowcasebook build <workflow.json> --out <directory> [--title <title>] [--policy <policy.json>]
+flowcasebook check <workflow.json> [--format text|json] [--policy <policy.json>]
 ```
 
 ## Why no AI-generated outcomes
@@ -107,11 +124,11 @@ Flowcasebook leaves business results blank instead of inventing portfolio claims
 - [x] Mermaid diagram generation
 - [x] Markdown case-study generation
 - [x] privacy verification command
+- [x] custom redaction policies
 - [ ] Make blueprint adapter
-- [ ] custom redaction policies
 - [ ] reusable GitHub Action
 
-See [product specification](docs/PRODUCT.md) for v0.1 scope.
+See [product specification](docs/PRODUCT.md) for scope and evidence boundaries.
 
 ## Contributing
 

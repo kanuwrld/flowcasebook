@@ -1,6 +1,6 @@
 {
   "name": "@kanuwrld/flowcasebook",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Turn automation workflow exports into client-safe case studies, diagrams, and sanitized artifacts",
   "type": "module",
   "bin": {

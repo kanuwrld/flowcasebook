@@ -1,0 +1,130 @@
+{
+  "id": "fictional-workflow-id",
+  "name": "Lead qualification assistant",
+  "nodes": [
+    {
+      "id": "node-webhook",
+      "name": "Lead webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "parameters": {
+        "path": "demo-lead-intake",
+        "webhookId": "fictional-webhook-id"
+      }
+    },
+    {
+      "id": "node-normalize",
+      "name": "Normalize lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [240, 0],
+      "parameters": {
+        "demoEmail": "owner@example.invalid",
+        "demoPhone": "+49 30 12345678"
+      }
+    },
+    {
+      "id": "node-ai",
+      "name": "Classify intent",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [480, 0],
+      "parameters": {
+        "model": "demo-model"
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "fictional-credential-id",
+          "name": "Fictional OpenAI credential"
+        }
+      }
+    },
+    {
+      "id": "node-if",
+      "name": "Qualified?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [720, 0],
+      "parameters": {}
+    },
+    {
+      "id": "node-crm",
+      "name": "Create CRM lead",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2,
+      "position": [960, -80],
+      "parameters": {
+        "endpoint": "https://crm.example.invalid/leads"
+      }
+    },
+    {
+      "id": "node-slack",
+      "name": "Notify sales",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [1200, -80],
+      "parameters": {
+        "channel": "fictional-sales-channel"
+      }
+    }
+  ],
+  "connections": {
+    "Lead webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize lead": {
+      "main": [
+        [
+          {
+            "node": "Classify intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify intent": {
+      "main": [
+        [
+          {
+            "node": "Qualified?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qualified?": {
+      "main": [
+        [
+          {
+            "node": "Create CRM lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Create CRM lead": {
+      "main": [
+        [
+          {
+            "node": "Notify sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

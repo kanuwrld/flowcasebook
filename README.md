@@ -1,51 +1,115 @@
 # Flowcasebook
 
-Turn workflow exports into client-safe case studies — locally.
+[![CI](https://github.com/kanuwrld/flowcasebook/actions/workflows/ci.yml/badge.svg)](https://github.com/kanuwrld/flowcasebook/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> Status: v0.1.0 is under active development.
+Turn n8n workflow exports into client-safe case studies — locally.
 
-Automation builders often need to show how a workflow works without publishing
+Automation freelancers need portfolio proof. Raw workflow exports can expose
 customer data, webhook URLs, credential names, or internal identifiers.
-Flowcasebook will turn an exported workflow into:
+Flowcasebook creates:
 
 - a sanitized workflow JSON file;
 - a Mermaid architecture diagram;
-- a Markdown case-study draft;
+- an evidence-aware Markdown case-study draft;
 - a machine-readable privacy report.
 
-No workflow data leaves the machine. Generated case studies describe technical
-facts only; business outcomes stay explicit placeholders until a human supplies
-evidence.
+No workflow data leaves your machine. Runtime dependencies: zero. Generated case
+studies describe technical facts only. Business outcomes stay explicit
+placeholders until a human supplies evidence.
 
-## Planned v0.1.0
+## Example
 
-```bash
-npx flowcasebook build workflow.json --out case-study
-npx flowcasebook check workflow.json
+Input: a fictional lead qualification workflow with webhook, normalization, AI
+classification, routing, CRM, and Slack nodes.
+
+```mermaid
+flowchart LR
+  N1["Lead webhook"]
+  N2["Normalize lead"]
+  N3["Classify intent"]
+  N4["Qualified?"]
+  N5["Create CRM lead"]
+  N6["Notify sales"]
+  N1 --> N2
+  N2 --> N3
+  N3 --> N4
+  N4 --> N5
+  N5 --> N6
 ```
 
-Initial adapter: n8n workflow exports. Make and Zapier adapters belong on the
-roadmap after the core privacy model is stable.
+The committed fixture uses `.invalid` domains and fictional identifiers. Never
+use a real client export as a public fixture.
 
-## Product principles
+## Run locally
 
-1. **Local by default** — no API key and no network request.
-2. **No invented results** — never fabricate saved hours, revenue, or ROI.
-3. **Safe artifacts** — redact sensitive fields and values before publishing.
-4. **Useful output** — diagrams and prose should help clients understand the
-   system, not decorate a repository.
-5. **Automation-agnostic core** — adapters normalize platform exports into one
-   internal graph.
+Requirements: Node.js 20 or 22.
+
+```bash
+git clone https://github.com/kanuwrld/flowcasebook.git
+cd flowcasebook
+npm ci
+npm run build
+
+node dist/cli.js check examples/lead-qualification.workflow.json
+node dist/cli.js build examples/lead-qualification.workflow.json --out case-study
+```
+
+`check` returns exit code `1` when it finds values that need redaction. This is
+expected and useful in CI. Exit code `2` means invalid input or usage.
+
+After a future npm release, the package name will be
+`@kanuwrld/flowcasebook`; the executable remains `flowcasebook`.
+
+## Output
+
+```text
+case-study/
+├── CASE_STUDY.md
+├── privacy-report.json
+├── workflow.mmd
+└── workflow.sanitized.json
+```
+
+The privacy report includes finding type, severity, JSON path, and replacement.
+It never stores the original sensitive value.
+
+## What v0.1 detects
+
+- email addresses and phone numbers;
+- credential-bearing URLs;
+- common bearer and provider token formats;
+- secret-like keys such as `apiKey`, `password`, and `clientSecret`;
+- credential metadata, workflow IDs, node IDs, and webhook IDs;
+- URL and endpoint fields.
+
+Automated redaction is best-effort. It cannot understand every client name,
+internal business term, or sensitive domain context. Manually review all four
+artifacts before publishing.
+
+## Commands
+
+```text
+flowcasebook build <workflow.json> --out <directory> [--title <title>]
+flowcasebook check <workflow.json> [--format text|json]
+```
+
+## Why no AI-generated outcomes
+
+Workflow structure proves nodes, connections, integrations, and technical
+safeguards. It does not prove revenue, hours saved, or conversion lift.
+Flowcasebook leaves business results blank instead of inventing portfolio claims.
 
 ## Roadmap
 
-- [ ] n8n parser and graph normalization
-- [ ] deterministic redaction
-- [ ] Mermaid diagram generation
-- [ ] Markdown case-study generation
-- [ ] privacy verification command
+- [x] n8n parser and graph normalization
+- [x] deterministic redaction
+- [x] Mermaid diagram generation
+- [x] Markdown case-study generation
+- [x] privacy verification command
 - [ ] Make blueprint adapter
 - [ ] custom redaction policies
+- [ ] reusable GitHub Action
 
 See [product specification](docs/PRODUCT.md) for v0.1 scope.
 

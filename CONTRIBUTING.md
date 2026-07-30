@@ -2,7 +2,15 @@
 
 ## Development
 
-Requirements and commands will be finalized with v0.1.0. Until then:
+Requirements: Node.js 20 or 22 and npm.
+
+```bash
+npm ci
+npm run check
+npm run smoke
+```
+
+Contribution rules:
 
 1. Open or claim an issue before large changes.
 2. Keep every pull request focused on one user-visible capability.

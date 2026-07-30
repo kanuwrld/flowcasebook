@@ -1,0 +1,28 @@
+name: Bug report
+description: Report incorrect behavior without sharing private workflow data
+title: "bug: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: Never attach a real client workflow or active credential.
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Behavior
+      description: What happened, and what should happen?
+    validations:
+      required: true
+  - type: textarea
+    id: fixture
+    attributes:
+      label: Minimal fictional fixture
+      description: Use `.invalid` domains and non-live values.
+      render: json
+  - type: input
+    id: version
+    attributes:
+      label: Version
+    validations:
+      required: true

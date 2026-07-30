@@ -13,4 +13,6 @@ customer data or active credentials.
 Flowcasebook reduces accidental disclosure risk. It cannot guarantee detection
 of every sensitive value. Review generated artifacts before publishing them.
 
-Supported versions will be listed after the first release.
+## Supported versions
+
+Only the latest release receives security fixes.

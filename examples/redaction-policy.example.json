@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "rules": [
+    {
+      "category": "identifier",
+      "paths": ["$.nodes[0].parameters.clientName"],
+      "keyPatterns": ["tenant*", "internalProject?d"],
+      "valuePatterns": ["Fictional Northstar GmbH", "Project Northstar"]
+    }
+  ]
+}

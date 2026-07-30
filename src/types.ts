@@ -42,6 +42,18 @@ export type FindingCategory = "contact" | "credential" | "identifier" | "secret"
 
 export type FindingSeverity = "high" | "low" | "medium";
 
+export interface RedactionPolicyRule {
+  category: FindingCategory;
+  paths: string[];
+  keyPatterns: string[];
+  valuePatterns: string[];
+}
+
+export interface RedactionPolicy {
+  schemaVersion: 1;
+  rules: RedactionPolicyRule[];
+}
+
 export interface PrivacyFinding {
   code: string;
   category: FindingCategory;

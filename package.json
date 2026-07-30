@@ -1,0 +1,59 @@
+{
+  "name": "@kanuwrld/flowcasebook",
+  "version": "0.1.0",
+  "description": "Turn automation workflow exports into client-safe case studies, diagrams, and sanitized artifacts",
+  "type": "module",
+  "bin": {
+    "flowcasebook": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "lint": "biome lint .",
+    "test": "tsx --test test/*.test.ts",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build",
+    "smoke": "node dist/cli.js --help && npm pack --dry-run"
+  },
+  "keywords": [
+    "automation",
+    "case-study",
+    "n8n",
+    "privacy",
+    "workflow"
+  ],
+  "author": "Stani Kanu",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kanuwrld/flowcasebook.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kanuwrld/flowcasebook/issues"
+  },
+  "homepage": "https://github.com/kanuwrld/flowcasebook#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.2.0",
+    "@types/node": "^24.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
+}
